@@ -99,7 +99,7 @@ export default function App() {
     const item=scenes[i];setStatus('Ses oluşturuluyor: '+(i+1)+' / '+scenes.length);
     const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key='+encodeURIComponent(apiKey),{
      method:'POST',headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({contents:[{parts:[{text:'Read in Turkish. Deep, calm, mysterious male documentary narrator. Clear pronunciation. '+item.narration}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}})
+     body:JSON.stringify({contents:[{parts:[{text:'Read in Turkish. Deep, calm, mysterious male documentary narrator. Clear pronunciation. '+item.narration}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}})
     });
     if(!response.ok)throw new Error('Gemini API '+response.status+': '+(await response.text()).slice(0,160));
     const data=await response.json();
