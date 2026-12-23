@@ -97,16 +97,22 @@ export default function App() {
   try{
    for(let i=0;i<scenes.length;i++){
     const item=scenes[i];setStatus('Ses oluşturuluyor: '+(i+1)+' / '+scenes.length);
-    const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key='+encodeURIComponent(apiKey),{
-     method:'POST',headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({contents:[{parts:[{text:'Read in Turkish. Deep, calm, mysterious male documentary narrator. Clear pronunciation. '+item.narration}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}})
+    const response=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{
+     method:'POST',
+     headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
+     body:JSON.stringify({
+      model:'gemini-3.8-flash-tts',
+      input:[{type:'user_input',content:[{type:'text',text:item.narration,annotations:[{type:'speech_metadata',style:'Read in Turkish in a deep, calm, mysterious documentary narrator voice. Clear pronunciation and measured pacing.'}]}]}],
+      response_format:{type:'audio',mime_type:'audio/l16',sample_rate:24000},
+      generation_config:{speech_config:[{voice}]}
+     })
     });
-    if(!response.ok)throw new Error('Gemini API '+response.status+': '+(await response.text()).slice(0,160));
+    if(!response.ok)throw new Error('Gemini API '+response.status+': '+(await response.text()).slice(0,200));
     const data=await response.json();
-    const part=data.candidates?.[0]?.content?.parts?.find((p:{inlineData?:{data?:string;mimeType?:string}})=>p.inlineData?.data)?.inlineData;
-    if(!part?.data)throw new Error('Gemini ses verisi döndürmedi.');
-    const mime=part.mimeType||'audio/pcm;rate=24000';
-    const rate=Number(mime.match(/rate=(\d+)/)?.[1]||24000);
+    const audioData=data.output_audio?.data||data.steps?.slice().reverse().flatMap((step:{content?:Array<{type?:string;data?:string}>})=>step.content||[]).find((part:{type?:string;data?:string})=>part.type==='audio')?.data;
+    if(!audioData)throw new Error('Gemini yanıtında ses bulunamadı.');
+    const rate=24000;
+    const part={data:audioData};
     const raw=atob(part.data),pcm=new Uint8Array(raw.length);
     for(let n=0;n<raw.length;n++)pcm[n]=raw.charCodeAt(n);
     const blob=pcmToWav(pcm,rate),url=URL.createObjectURL(blob);
