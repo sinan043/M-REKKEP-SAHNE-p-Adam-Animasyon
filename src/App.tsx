@@ -102,44 +102,78 @@ export default function App() {
   };
   const draw=()=>{
    const w=canvas.width,h=canvas.height,phase=frame/9,kind=active;
-   ctx.fillStyle='#f4eddf';ctx.fillRect(0,0,w,h);
-   ctx.strokeStyle='#c8bcaa';ctx.lineWidth=2;
-   for(let y=160;y<h;y+=84){ctx.beginPath();ctx.moveTo(48,y);ctx.lineTo(w-48,y);ctx.stroke();}
-   ctx.fillStyle='#292723';ctx.textAlign='center';ctx.font='bold 60px system-ui';ctx.fillText('MÜREKKEP SAHNE',w/2,130);
-   const ground=h*.69;
-   ctx.strokeStyle='#736a5e';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(90,ground);ctx.lineTo(w-90,ground);ctx.stroke();
-   const centerX=w*.49,centerY=ground-110+Math.sin(phase)*18;
+   const enter=Math.min(1,frame/18),ease=1-Math.pow(1-enter,3);
+   ctx.fillStyle='#f1e7d5';ctx.fillRect(0,0,w,h);
+   // Fine, repeatable paper flecks keep the handmade surface alive without visual noise.
+   for(let i=0;i<95;i++){const x=(i*173)%w,y=(i*317)%h;ctx.fillStyle=i%3===0?'#d7c8ae':'#e5d8c3';ctx.fillRect(x,y,3,3);}
+   ctx.fillStyle='#292723';ctx.textAlign='center';ctx.font='bold 48px system-ui';ctx.fillText('MÜREKKEP SAHNE',w/2,102);
+   ctx.textAlign='left';ctx.font='bold 20px system-ui';ctx.fillStyle='#756955';ctx.fillText('BÖLÜM 01  /  KARADENİZ',88,145);
+   ctx.textAlign='right';ctx.fillText(String(kind+1).padStart(2,'0')+'  —  '+String(scenes.length).padStart(2,'0'),w-88,145);
 
-   // Hand-drawn props and background action change with each scene.
+   // A framed paper stage creates a clear comic panel and separates the action from the caption.
+   ctx.save();ctx.globalAlpha=ease;ctx.translate(0,(1-ease)*100);
+   ctx.shadowColor='#5d4b35';ctx.shadowBlur=28;ctx.shadowOffsetY=18;
+   ctx.fillStyle='#fff9ed';ctx.beginPath();ctx.roundRect(62,185,w-124,1175,32);ctx.fill();
+   ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+   ctx.strokeStyle='#332c24';ctx.lineWidth=7;ctx.stroke();
+   ctx.save();ctx.beginPath();ctx.roundRect(82,205,w-164,1135,24);ctx.clip();
+   ctx.fillStyle=kind===3?'#e9d7c4':'#ebdfca';ctx.fillRect(82,205,w-164,1135);
+   // Soft cut-paper landscape layers create depth behind the character.
+   ctx.fillStyle='#d9c9ae';ctx.beginPath();ctx.moveTo(82,870);ctx.quadraticCurveTo(300,700,520,870);ctx.quadraticCurveTo(760,1010,998,760);ctx.lineTo(998,1340);ctx.lineTo(82,1340);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#cdb99a';ctx.beginPath();ctx.moveTo(82,1030);ctx.quadraticCurveTo(330,830,570,1035);ctx.quadraticCurveTo(770,1150,998,940);ctx.lineTo(998,1340);ctx.lineTo(82,1340);ctx.closePath();ctx.fill();
+   const ground=1288,centerX=w*.49,centerY=ground-110+Math.sin(phase)*18;
+   ctx.strokeStyle='#736a5e';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(112,ground);ctx.lineTo(w-112,ground);ctx.stroke();
+
+   // Scene props are illustrated as layered paper cut-outs with offset shadows.
+   ctx.save();ctx.shadowColor='#493b2b55';ctx.shadowBlur=14;ctx.shadowOffsetX=10;ctx.shadowOffsetY=13;
    if(kind===0){
-    for(let i=0;i<4;i++){const x=145+i*175+Math.sin(phase+i)*15;drawStick(x,ground-55,.42,0,phase+i);}
-    ctx.fillStyle='#87755b';ctx.beginPath();ctx.moveTo(730,ground);ctx.lineTo(870,ground-320);ctx.lineTo(1010,ground);ctx.closePath();ctx.fill();
+    for(let i=0;i<4;i++){const x=145+i*175+Math.sin(phase+i)*24;drawStick(x,ground-55,.42,0,phase+i);}
+    ctx.fillStyle='#9b8060';ctx.beginPath();ctx.moveTo(700,ground);ctx.lineTo(855,ground-335);ctx.lineTo(1010,ground);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#efe1c9';ctx.beginPath();ctx.arc(850,ground-335,28,0,Math.PI*2);ctx.fill();
    }else if(kind===1||kind===5){
-    ctx.strokeStyle=scene.accent;ctx.lineWidth=22;
-    for(let row=0;row<3;row++)for(let col=0;col<4;col++){const x=710+col*78+(row%2)*39,y=ground-370+row*70;ctx.beginPath();ctx.arc(x,y,43,0,Math.PI*2);ctx.stroke();}
-    const dropY=ground-80+((frame*8)%190);ctx.fillStyle=scene.accent;ctx.beginPath();ctx.ellipse(845,dropY,19,29,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#c88d36';ctx.beginPath();ctx.roundRect(704,ground-445,288,300,24);ctx.fill();
+    ctx.strokeStyle='#785631';ctx.lineWidth=12;
+    for(let row=0;row<3;row++)for(let col=0;col<3;col++){const x=755+col*82+(row%2)*40,y=ground-400+row*78;ctx.beginPath();ctx.arc(x,y,39,0,Math.PI*2);ctx.stroke();}
+    const dropY=ground-115+((frame*8)%150);ctx.fillStyle='#f2b941';ctx.beginPath();ctx.ellipse(842,dropY,23,34,0,0,Math.PI*2);ctx.fill();
    }else if(kind===2){
-    ctx.fillStyle=scene.accent;ctx.beginPath();ctx.roundRect(715,ground-315,185,230,35);ctx.fill();
-    ctx.fillStyle='#fff1c9';ctx.beginPath();ctx.ellipse(807,ground-315,92,28,0,0,Math.PI*2);ctx.fill();
-    const drip=18+Math.sin(phase*2)*12;ctx.beginPath();ctx.moveTo(805,ground-85);ctx.quadraticCurveTo(790,ground-35,805,ground-15+drip);ctx.quadraticCurveTo(825,ground-35,805,ground-85);ctx.fill();
+    ctx.fillStyle='#bb742e';ctx.beginPath();ctx.roundRect(716,ground-366,225,282,28);ctx.fill();
+    ctx.fillStyle='#f2c45d';ctx.beginPath();ctx.ellipse(828,ground-365,112,35,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff4d8';ctx.font='bold 33px system-ui';ctx.textAlign='center';ctx.fillText('BAL',828,ground-220);
+    const drip=18+Math.sin(phase*2)*18;ctx.fillStyle='#f2c45d';ctx.beginPath();ctx.moveTo(828,ground-82);ctx.quadraticCurveTo(803,ground-35,828,ground-12+drip);ctx.quadraticCurveTo(850,ground-35,828,ground-82);ctx.fill();
    }else if(kind===3){
-    for(let i=0;i<3;i++){const angle=phase*1.7+i*2.1;ctx.strokeStyle='#cf665d';ctx.lineWidth=11;ctx.beginPath();ctx.arc(centerX,centerY-170,120+i*42,angle,angle+Math.PI*1.45);ctx.stroke();}
-    for(let i=0;i<5;i++){ctx.fillStyle='#cf665d';ctx.beginPath();ctx.arc(700+i*50,ground-275+Math.sin(phase+i)*38,8,0,Math.PI*2);ctx.fill();}
+    for(let i=0;i<3;i++){const angle=phase*1.7+i*2.1;ctx.strokeStyle='#cf665d';ctx.lineWidth=14;ctx.beginPath();ctx.arc(centerX,centerY-170,130+i*48,angle,angle+Math.PI*1.38);ctx.stroke();}
+    for(let i=0;i<5;i++){ctx.fillStyle='#cf665d';ctx.beginPath();ctx.arc(700+i*50,ground-275+Math.sin(phase+i)*42,10,0,Math.PI*2);ctx.fill();}
    }else if(kind===4){
     for(let i=0;i<4;i++){drawStick(675+i*95,ground-8,.32,4,phase+i);}
     for(let i=0;i<3;i++){const x=810+i*85,y=ground-390;ctx.fillStyle='#38342e';ctx.beginPath();ctx.arc(x,y,25,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#38342e';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x,y+24);ctx.lineTo(x,y+85);ctx.stroke();}
    }
+   ctx.restore();
 
+   // Action marks, drawn behind the hero, make the key pose legible at phone size.
+   if(kind===0||kind===2||kind===3||kind===4){
+    ctx.strokeStyle=kind===3?'#cf665d':'#a34c3e';ctx.lineWidth=9;ctx.lineCap='round';
+    for(let i=0;i<4;i++){const yy=kind===0?ground-300+i*45:ground-430+i*48;ctx.beginPath();ctx.moveTo(160,yy);ctx.lineTo(205+(i%2)*20,yy-12);ctx.stroke();}
+   }
    if(kind===4)drawStick(centerX,ground-12,.82,4,phase);
    else drawStick(centerX,centerY,.95,kind,phase);
-   if(kind===2){
-    ctx.fillStyle='#e7a83e';ctx.beginPath();ctx.arc(centerX+48,centerY-128,14,0,Math.PI*2);ctx.fill();
-   }
-   ctx.fillStyle='#292723';ctx.textAlign='center';ctx.font='bold 52px system-ui';ctx.fillText(scene.title,w/2,h*.78);
-   ctx.font='34px system-ui';
-   const words=scene.visual.split(' ');let line='',yy=h*.84;
-   for(const word of words){const test=line+word+' ';if(ctx.measureText(test).width>w-100){ctx.fillText(line,w/2,yy);line=word+' ';yy+=54;}else line=test;}
-   ctx.fillText(line,w/2,yy);frame++;raf=requestAnimationFrame(draw);
+   if(kind===2){ctx.fillStyle='#f2c45d';ctx.beginPath();ctx.arc(centerX+47,centerY-126,17,0,Math.PI*2);ctx.fill();}
+   ctx.restore();ctx.restore();
+
+   // Comic caption card and taped corner finish the vertical composition.
+   ctx.save();ctx.translate(0,(1-ease)*60);ctx.fillStyle='#fff9ed';ctx.shadowColor='#5d4b3544';ctx.shadowBlur=12;ctx.shadowOffsetY=9;
+   ctx.beginPath();ctx.roundRect(86,h*.735,w-172,390,26);ctx.fill();ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+   ctx.strokeStyle='#332c24';ctx.lineWidth=4;ctx.stroke();
+   ctx.fillStyle=scene.accent;ctx.beginPath();ctx.roundRect(115,h*.755,14,scene.title.length*0+56,7);ctx.fill();
+   ctx.fillStyle='#292723';ctx.textAlign='left';ctx.font='bold 54px system-ui';ctx.fillText(scene.title,160,h*.795);
+   ctx.fillStyle='#554c40';ctx.font='31px system-ui';
+   const words=scene.visual.split(' ');let line='',yy=h*.835;
+   for(const word of words){const test=line+word+' ';if(ctx.measureText(test).width>w-270){ctx.fillText(line,125,yy);line=word+' ';yy+=46;}else line=test;}
+   ctx.fillText(line,125,yy);
+   ctx.fillStyle='#856f4f';ctx.font='bold 20px system-ui';ctx.textAlign='right';ctx.fillText('MÜREKKEP DOSYASI  •  '+String(kind+1).padStart(2,'0'),w-120,h*.925);
+   // Adhesive paper tab on the panel edge.
+   ctx.save();ctx.translate(w-158,202);ctx.rotate(.12);ctx.fillStyle='#e6bd68';ctx.fillRect(-70,-12,140,34);ctx.restore();
+   ctx.restore();
+   frame++;raf=requestAnimationFrame(draw);
   };
   draw();return()=>cancelAnimationFrame(raf);
  },[scene,active]);
