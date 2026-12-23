@@ -97,16 +97,26 @@ export default function App() {
   try{
    for(let i=0;i<scenes.length;i++){
     const item=scenes[i];setStatus('Ses oluşturuluyor: '+(i+1)+' / '+scenes.length);
-    const response=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{
-     method:'POST',
-     headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
-     body:JSON.stringify({
-      model:'gemini-3.8-flash-tts',
-      input:[{type:'user_input',content:[{type:'text',text:item.narration,annotations:[{type:'speech_metadata',style:'Read in Turkish in a deep, calm, mysterious documentary narrator voice. Clear pronunciation and measured pacing.'}]}]}],
-      response_format:{type:'audio',mime_type:'audio/l16',sample_rate:24000},
-      generation_config:{speech_config:[{voice}]}
-     })
+    const requestBody=JSON.stringify({
+     model:'gemini-3.8-flash-tts',
+     input:[{type:'user_input',content:[{type:'text',text:item.narration,annotations:[{type:'speech_metadata',style:'Read in Turkish in a deep, calm, mysterious documentary narrator voice. Clear pronunciation and measured pacing.'}]}]}],
+     response_format:{type:'audio',mime_type:'audio/l16',sample_rate:24000},
+     generation_config:{speech_config:[{voice}]}
     });
+    let response:Response|undefined;
+    for(let attempt=0;attempt<4;attempt++){
+     response=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{
+      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},body:requestBody
+     });
+     if(response.status!==429)break;
+     const detail=await response.text();
+     if(attempt===3)throw new Error('Gemini API 429: '+detail.slice(0,200));
+     const retryIn=Number(detail.match(/retry in (\\d+)s/i)?.[1]||60);
+     const waitSeconds=Math.max(21,retryIn+2);
+     setStatus('Gemini ücretsiz planı sınırı: '+waitSeconds+' sn bekleniyor, sonra devam edecek…');
+     await new Promise(resolve=>window.setTimeout(resolve,waitSeconds*1000));
+    }
+    if(!response)throw new Error('Gemini isteği başlatılamadı.');
     if(!response.ok)throw new Error('Gemini API '+response.status+': '+(await response.text()).slice(0,200));
     const data=await response.json();
     const audioData=data.output_audio?.data||data.steps?.slice().reverse().flatMap((step:{content?:Array<{type?:string;data?:string}>})=>step.content||[]).find((part:{type?:string;data?:string})=>part.type==='audio')?.data;
@@ -117,6 +127,7 @@ export default function App() {
     for(let n=0;n<raw.length;n++)pcm[n]=raw.charCodeAt(n);
     const blob=pcmToWav(pcm,rate),url=URL.createObjectURL(blob);
     next[item.id]={url,duration:pcm.length/(rate*2)};
+    if(i+1<scenes.length){setStatus('Sahne sesi hazır. Ücretsiz plan sınırı için sıradaki istek 21 sn sonra…');await new Promise(resolve=>window.setTimeout(resolve,21000));}
    }
    setClips(old=>{Object.values(old).forEach(c=>URL.revokeObjectURL(c.url));return next;});
    setStatus('Sahne sesleri hazır. Oynatım ve video dışa aktarma sesle senkronize.');
