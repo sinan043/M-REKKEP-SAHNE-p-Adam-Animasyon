@@ -68,19 +68,37 @@ export default function App() {
   let frame=0,raf=0;
   const drawStick=(x:number,y:number,scale:number,kind:number,phase:number)=>{
    const stride=Math.sin(phase)*30*scale;
-   const sway=Math.sin(phase*1.6)*0.22;
+   const flutter=Math.sin(phase*1.7)*11*scale;
    ctx.save();ctx.translate(x,y);
-   if(kind===3)ctx.rotate(sway);
+   if(kind===3)ctx.rotate(Math.sin(phase*1.6)*0.22);
    if(kind===4)ctx.rotate(Math.PI/2.15+Math.sin(phase)*0.05);
-   ctx.strokeStyle='#292723';ctx.lineWidth=13*scale;ctx.lineCap='round';ctx.lineJoin='round';
-   ctx.beginPath();ctx.arc(0,-160*scale,48*scale,0,Math.PI*2);ctx.stroke();
-   ctx.beginPath();ctx.moveTo(0,-110*scale);ctx.lineTo(0,40*scale);
-   if(kind===2){ctx.moveTo(0,-82*scale);ctx.lineTo(-48*scale,-25*scale);ctx.moveTo(0,-82*scale);ctx.lineTo(44*scale,-128*scale);}
-   else if(kind===1||kind===5){ctx.moveTo(0,-78*scale);ctx.lineTo(-58*scale,-132*scale);ctx.moveTo(0,-78*scale);ctx.lineTo(58*scale,-132*scale);}
-   else if(kind===3){ctx.moveTo(0,-78*scale);ctx.lineTo(-76*scale,-18*scale+stride*.2);ctx.moveTo(0,-78*scale);ctx.lineTo(72*scale,-24*scale-stride*.2);}
-   else{ctx.moveTo(0,-78*scale);ctx.lineTo(-66*scale,-28*scale+stride*.25);ctx.moveTo(0,-78*scale);ctx.lineTo(66*scale,-28*scale-stride*.25);}
-   if(kind!==4){ctx.moveTo(0,40*scale);ctx.lineTo(-42*scale+stride,142*scale);ctx.moveTo(0,40*scale);ctx.lineTo(42*scale-stride,142*scale);}
-   ctx.stroke();ctx.restore();
+   const stroke=(width:number,color='#292723')=>{ctx.strokeStyle=color;ctx.lineWidth=width*scale;ctx.lineCap='round';ctx.lineJoin='round';};
+   // The scarlet cloak stays attached to the same silhouette in every pose.
+   ctx.fillStyle='#8b3f36';ctx.beginPath();ctx.moveTo(-24*scale,-102*scale);ctx.quadraticCurveTo(-75*scale,-54*scale,(-63+flutter)*scale,48*scale);ctx.lineTo(38*scale,24*scale);ctx.closePath();ctx.fill();
+   // Tunic, belt and brass clasp create a repeatable, recognizable costume.
+   ctx.fillStyle='#d49a43';ctx.beginPath();ctx.moveTo(-35*scale,-111*scale);ctx.lineTo(35*scale,-111*scale);ctx.lineTo(48*scale,43*scale);ctx.lineTo(-47*scale,43*scale);ctx.closePath();ctx.fill();
+   stroke(8);ctx.stroke();
+   ctx.fillStyle='#3e3025';ctx.fillRect(-48*scale,14*scale,96*scale,14*scale);
+   ctx.fillStyle='#f1c66f';ctx.fillRect(-9*scale,11*scale,18*scale,20*scale);
+   // Legs use opposite arcs so the walk reads clearly in silhouette.
+   const leftKnee=-42*scale+stride,rightKnee=42*scale-stride;
+   stroke(15);ctx.beginPath();ctx.moveTo(-20*scale,42*scale);ctx.lineTo(leftKnee,112*scale);ctx.lineTo(leftKnee-12*scale,139*scale);ctx.moveTo(20*scale,42*scale);ctx.lineTo(rightKnee,112*scale);ctx.lineTo(rightKnee+12*scale,139*scale);ctx.stroke();
+   stroke(21,'#3e3025');ctx.beginPath();ctx.moveTo(leftKnee-12*scale,139*scale);ctx.lineTo((leftKnee-36)*scale,142*scale);ctx.moveTo(rightKnee+12*scale,139*scale);ctx.lineTo((rightKnee+36)*scale,142*scale);ctx.stroke();
+   // Arms change pose by scene; hands and elbow bends remain attached.
+   let l1:[number,number]=[-58,-20+stride*.22],l2:[number,number]=[-74,-72+stride*.22];
+   let r1:[number,number]=[58,-20-stride*.22],r2:[number,number]=[74,-72-stride*.22];
+   if(kind===1||kind===5){l1=[-53,-95];l2=[-70,-150];r1=[53,-95];r2=[70,-150];}
+   if(kind===2){l1=[-48,-35];l2=[-38,-18];r1=[45,-112];r2=[58,-145];}
+   if(kind===3){l1=[-74,-30+stride*.2];l2=[-103,-54+stride*.3];r1=[74,-30-stride*.2];r2=[103,-54-stride*.3];}
+   stroke(26,'#d49a43');ctx.beginPath();ctx.moveTo(-30*scale,-91*scale);ctx.lineTo(l1[0]*scale,l1[1]*scale);ctx.moveTo(30*scale,-91*scale);ctx.lineTo(r1[0]*scale,r1[1]*scale);ctx.stroke();
+   stroke(13);ctx.beginPath();ctx.moveTo(l1[0]*scale,l1[1]*scale);ctx.lineTo(l2[0]*scale,l2[1]*scale);ctx.moveTo(r1[0]*scale,r1[1]*scale);ctx.lineTo(r2[0]*scale,r2[1]*scale);ctx.stroke();
+   ctx.fillStyle='#292723';for(const [hx,hy] of [l2,r2]){ctx.beginPath();ctx.arc(hx*scale,hy*scale,10*scale,0,Math.PI*2);ctx.fill();}
+   // Face, helmet and moving crest are the character's identity markers.
+   ctx.fillStyle='#f4eddf';ctx.beginPath();ctx.arc(0,-159*scale,47*scale,0,Math.PI*2);ctx.fill();stroke(9);ctx.stroke();
+   ctx.fillStyle='#292723';ctx.beginPath();ctx.arc(-15*scale,-160*scale,4*scale,0,Math.PI*2);ctx.arc(15*scale,-160*scale,4*scale,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#d49a43';ctx.beginPath();ctx.moveTo(-48*scale,-164*scale);ctx.quadraticCurveTo(-50*scale,-218*scale,0,-211*scale);ctx.quadraticCurveTo(50*scale,-218*scale,48*scale,-164*scale);ctx.lineTo(36*scale,-152*scale);ctx.lineTo(-36*scale,-152*scale);ctx.closePath();ctx.fill();stroke(8);ctx.stroke();
+   ctx.fillStyle='#8b3f36';ctx.beginPath();ctx.moveTo(-8*scale,-207*scale);ctx.quadraticCurveTo((-7+flutter)*scale,-247*scale,25*scale,-232*scale);ctx.quadraticCurveTo((34+flutter)*scale,-221*scale,20*scale,-203*scale);ctx.closePath();ctx.fill();
+   ctx.restore();
   };
   const draw=()=>{
    const w=canvas.width,h=canvas.height,phase=frame/9,kind=active;
