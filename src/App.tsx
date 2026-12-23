@@ -135,6 +135,7 @@ export default function App() {
    const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
    if(!mime){setStatus('Bu tarayıcı WebM video kaydını desteklemiyor.');return;}
    const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000});
+   const exportDuration=scenes.reduce((sum,item)=>sum+Math.max(item.duration,clips[item.id]?.duration||0),0);
    const chunks:BlobPart[]=[];
    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
    recorder.onstop=()=>{
@@ -144,7 +145,7 @@ export default function App() {
     stream.getTracks().forEach(track=>track.stop());setPlaying(false);setStatus('Tam bölüm 1080×1920 WebM olarak dışa aktarıldı.');
    };
    recorderRef.current=recorder;recorder.start(250);setActive(0);setPlaying(true);setStatus('Tam bölüm 1080×1920 olarak kaydediliyor…');
-   exportTimer.current=window.setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop();},Math.max(1,total)*1000+300);
+   exportTimer.current=window.setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop();},Math.max(1,exportDuration)*1000+300);
   }catch(error){setStatus(error instanceof Error?error.message:'Video dışa aktarılamadı.');}
  }
 
