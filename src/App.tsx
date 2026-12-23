@@ -163,7 +163,7 @@ export default function App() {
    ctx.save();ctx.translate(0,(1-ease)*60);ctx.fillStyle='#fff9ed';ctx.shadowColor='#5d4b3544';ctx.shadowBlur=12;ctx.shadowOffsetY=9;
    ctx.beginPath();ctx.roundRect(86,h*.735,w-172,390,26);ctx.fill();ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
    ctx.strokeStyle='#332c24';ctx.lineWidth=4;ctx.stroke();
-   ctx.fillStyle=scene.accent;ctx.beginPath();ctx.roundRect(115,h*.755,14,scene.title.length*0+56,7);ctx.fill();
+   ctx.fillStyle=scene.accent;ctx.beginPath();ctx.roundRect(115,h*.755,14,56,7);ctx.fill();
    ctx.fillStyle='#292723';ctx.textAlign='left';ctx.font='bold 54px system-ui';ctx.fillText(scene.title,160,h*.795);
    ctx.fillStyle='#554c40';ctx.font='31px system-ui';
    const words=scene.visual.split(' ');let line='',yy=h*.835;
