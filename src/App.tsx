@@ -259,9 +259,8 @@ export default function App() {
      audioSourceRef.current=audioContext.createMediaElementSource(audio);
      audioSourceRef.current.connect(audioContext.destination);
     }
-    const destination=audioContext.createMediaStreamDestination();
-    audioSourceRef.current.connect(destination);
-    audioDestinationRef.current=destination;
+    const destination=audioDestinationRef.current||audioContext.createMediaStreamDestination();
+    if(!audioDestinationRef.current){audioSourceRef.current.connect(destination);audioDestinationRef.current=destination;}
     audioTrack=destination.stream.getAudioTracks()[0]?.clone();
     if(audioTrack)tracks.push(audioTrack);
     await audioContext.resume();
