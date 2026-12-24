@@ -269,23 +269,42 @@ export default function App() {
     const audioStream=capture.captureStream?.()||capture.webkitCaptureStream?.();
     if(audioStream){audioTrack=audioStream.getAudioTracks()[0]?.clone();if(audioTrack)tracks.push(audioTrack);}
    }
+   if(Object.keys(clips).length>0&&!audioTrack){
+    videoStream.getTracks().forEach(track=>track.stop());
+    setStatus('Bu tarayıcı ses akışını video kaydına bağlayamıyor. Masaüstü Chrome veya Edge deneyin.');
+    return;
+   }
    const stream=new MediaStream(tracks);
-   const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
-   if(!mime){stream.getTracks().forEach(track=>track.stop());setStatus('Tarayıcı MP4 veya WebM video kaydını desteklemiyor.');return;}
-   const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000});
-   const exportDuration=scenes.reduce((sum,item)=>sum+Math.max(item.duration,clips[item.id]?.duration||0),0);
+   const candidates=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].filter(type=>MediaRecorder.isTypeSupported(type));
    const chunks:BlobPart[]=[];
-   recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-   recorder.onstop=()=>{
-    const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');
-    const extension=mime.includes('mp4')?'mp4':'webm';
-    a.href=url;a.download='murekkep-sahne-1080x1920.'+extension;a.click();
-    window.setTimeout(()=>URL.revokeObjectURL(url),3000);
-    stream.getTracks().forEach(track=>track.stop());setPlaying(false);
-    setStatus('Tam bölüm 1080×1920 '+extension.toUpperCase()+' olarak dışa aktarıldı.');
-   };
-   recorderRef.current=recorder;recorder.start(500);setActive(0);setPlaying(true);setStatus('Ses ve görüntü birlikte kaydediliyor…');
-   exportTimer.current=window.setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop();},Math.max(1,exportDuration)*1000+1500);
+   const exportDuration=scenes.reduce((sum,item)=>sum+Math.max(item.duration,clips[item.id]?.duration||0),0);
+   let recorder:MediaRecorder|null=null,mime='';
+   for(const type of candidates){
+    try{
+     const candidate=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8000000});
+     candidate.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+     candidate.onerror=e=>{
+      const error=(e as Event&{error?:DOMException}).error;
+      setStatus('Video kaydı hata verdi'+(error?.message?': '+error.message:'.'));
+      if(exportTimer.current!==undefined)window.clearTimeout(exportTimer.current);
+      stream.getTracks().forEach(track=>track.stop());setPlaying(false);
+     };
+     candidate.onstop=()=>{
+      if(chunks.length===0){setStatus('Video kaydı boş çıktı. Tekrar deneyin.');stream.getTracks().forEach(track=>track.stop());return;}
+      const actualMime=candidate.mimeType||type;
+      const blob=new Blob(chunks,{type:actualMime}),url=URL.createObjectURL(blob),a=document.createElement('a');
+      const extension=actualMime.includes('mp4')?'mp4':'webm';
+      a.href=url;a.download='murekkep-sahne-1080x1920.'+extension;a.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),3000);
+      stream.getTracks().forEach(track=>track.stop());setPlaying(false);
+      setStatus('Tam bölüm 1080×1920 '+extension.toUpperCase()+' olarak dışa aktarıldı.');
+     };
+     candidate.start(500);recorder=candidate;mime=candidate.mimeType||type;break;
+    }catch{/* Try the next format supported by this browser. */}
+   }
+   if(!recorder){stream.getTracks().forEach(track=>track.stop());setStatus('Tarayıcı MP4 veya WebM kaydını başlatamadı.');return;}
+   recorderRef.current=recorder;setActive(0);setPlaying(true);setStatus('Ses ve görüntü birlikte kaydediliyor ('+(mime.includes('mp4')?'MP4':'WebM')+')…');
+   exportTimer.current=window.setTimeout(()=>{if(recorder&&recorder.state!=='inactive')recorder.stop();},Math.max(1,exportDuration)*1000+1500);
   }catch(error){setStatus(error instanceof Error?error.message:'Video dışa aktarılamadı.');}
  }
  return (
