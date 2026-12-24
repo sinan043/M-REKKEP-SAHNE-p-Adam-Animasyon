@@ -34,6 +34,9 @@ export default function App() {
  const [clips,setClips]=useState<Record<number,VoiceClip>>({});
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const audioRef=useRef<HTMLAudioElement>(null);
+ const audioContextRef=useRef<AudioContext|null>(null);
+ const audioSourceRef=useRef<MediaElementAudioSourceNode|null>(null);
+ const audioDestinationRef=useRef<MediaStreamAudioDestinationNode|null>(null);
  const recorderRef=useRef<MediaRecorder|null>(null);
  const exportTimer=useRef<number|undefined>(undefined);
  const total=useMemo(()=>scenes.reduce((sum,s)=>sum+s.duration,0),[scenes]);
@@ -44,22 +47,34 @@ export default function App() {
  useEffect(()=>()=>{Object.values(clips).forEach(c=>URL.revokeObjectURL(c.url));},[clips]);
 
  useEffect(()=>{
-  if(!playing||!scene)return;
-  const clip=clips[scene.id];
   const audio=audioRef.current;
-  if(audio){
-   audio.pause();
-   if(clip){audio.src=clip.url;audio.currentTime=0;void audio.play().catch(()=>setStatus('Ses oynatımı için sayfaya dokunup tekrar oynatın.'));}
-   else audio.removeAttribute('src');
-  }
-  const length=Math.max(scene.duration*1000,(clip?.duration||0)*1000);
-  const timer=window.setTimeout(()=>{
+  if(!audio)return;
+  let timer:number|undefined;
+  let cancelled=false;
+  const advance=()=>{
    if(active+1<scenes.length)setActive(active+1);
    else setPlaying(false);
-  },length);
-  return()=>window.clearTimeout(timer);
+  };
+  if(!playing||!scene){audio.pause();return;}
+  const clip=clips[scene.id];
+  if(!clip){
+   audio.pause();audio.removeAttribute('src');
+   timer=window.setTimeout(advance,scene.duration*1000);
+   return()=>window.clearTimeout(timer);
+  }
+  if(audio.src!==clip.url){audio.src=clip.url;audio.currentTime=0;}
+  const schedule=()=>{
+   if(cancelled)return;
+   const played=Number.isFinite(audio.currentTime)?audio.currentTime:0;
+   const length=Math.max(scene.duration,clip.duration);
+   timer=window.setTimeout(advance,Math.max(0,(length-played)*1000));
+  };
+  void audio.play().then(schedule).catch(()=>{
+   setStatus('Ses başlatılamadı. Oynat düğmesine tekrar dokunun.');
+   schedule();
+  });
+  return()=>{cancelled=true;if(timer!==undefined)window.clearTimeout(timer);audio.pause();};
  },[playing,active,scenes,scene,clips]);
-
  useEffect(()=>{
   const canvas=canvasRef.current;
   if(!canvas||!scene)return;
@@ -228,35 +243,52 @@ export default function App() {
   }
  }
 
- function exportVideo(){
+ async function exportVideo(){
   const canvas=canvasRef.current;
   if(!canvas||!('MediaRecorder' in window)||!canvas.captureStream){setStatus('Bu tarayıcı video kaydını desteklemiyor.');return;}
   try{
+   if(recorderRef.current&&recorderRef.current.state!=='inactive')recorderRef.current.stop();
+   if(exportTimer.current!==undefined)window.clearTimeout(exportTimer.current);
    setPlaying(false);setActive(0);
-   const videoStream=canvas.captureStream(30),tracks=[...videoStream.getVideoTracks()];
+   const videoStream=canvas.captureStream(30),tracks:MediaStreamTrack[]=[...videoStream.getVideoTracks()];
    const audio=audioRef.current;
-   if(audio&&'captureStream' in audio){
-    const audioStream=(audio as HTMLAudioElement&{captureStream:()=>MediaStream}).captureStream();
-    tracks.push(...audioStream.getAudioTracks());
+   let audioTrack:MediaStreamTrack|undefined;
+   if(audio&&'AudioContext' in window){
+    const audioContext=audioContextRef.current||(audioContextRef.current=new AudioContext());
+    if(!audioSourceRef.current){
+     audioSourceRef.current=audioContext.createMediaElementSource(audio);
+     audioSourceRef.current.connect(audioContext.destination);
+    }
+    const destination=audioContext.createMediaStreamDestination();
+    audioSourceRef.current.connect(destination);
+    audioDestinationRef.current=destination;
+    audioTrack=destination.stream.getAudioTracks()[0]?.clone();
+    if(audioTrack)tracks.push(audioTrack);
+    await audioContext.resume();
+   }else if(audio){
+    const capture=audio as HTMLAudioElement&{captureStream?:()=>MediaStream;webkitCaptureStream?:()=>MediaStream};
+    const audioStream=capture.captureStream?.()||capture.webkitCaptureStream?.();
+    if(audioStream){audioTrack=audioStream.getAudioTracks()[0]?.clone();if(audioTrack)tracks.push(audioTrack);}
    }
    const stream=new MediaStream(tracks);
-   const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
-   if(!mime){setStatus('Bu tarayıcı WebM video kaydını desteklemiyor.');return;}
+   const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
+   if(!mime){stream.getTracks().forEach(track=>track.stop());setStatus('Tarayıcı MP4 veya WebM video kaydını desteklemiyor.');return;}
    const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000});
    const exportDuration=scenes.reduce((sum,item)=>sum+Math.max(item.duration,clips[item.id]?.duration||0),0);
    const chunks:BlobPart[]=[];
    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
    recorder.onstop=()=>{
     const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');
-    a.href=url;a.download='murekkep-sahne-1080x1920.webm';a.click();
-    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
-    stream.getTracks().forEach(track=>track.stop());setPlaying(false);setStatus('Tam bölüm 1080×1920 WebM olarak dışa aktarıldı.');
+    const extension=mime.includes('mp4')?'mp4':'webm';
+    a.href=url;a.download='murekkep-sahne-1080x1920.'+extension;a.click();
+    window.setTimeout(()=>URL.revokeObjectURL(url),3000);
+    stream.getTracks().forEach(track=>track.stop());setPlaying(false);
+    setStatus('Tam bölüm 1080×1920 '+extension.toUpperCase()+' olarak dışa aktarıldı.');
    };
-   recorderRef.current=recorder;recorder.start(250);setActive(0);setPlaying(true);setStatus('Tam bölüm 1080×1920 olarak kaydediliyor…');
-   exportTimer.current=window.setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop();},Math.max(1,exportDuration)*1000+300);
+   recorderRef.current=recorder;recorder.start(500);setActive(0);setPlaying(true);setStatus('Ses ve görüntü birlikte kaydediliyor…');
+   exportTimer.current=window.setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop();},Math.max(1,exportDuration)*1000+1500);
   }catch(error){setStatus(error instanceof Error?error.message:'Video dışa aktarılamadı.');}
  }
-
  return (
   <div className="app">
    <audio ref={audioRef} hidden/>
